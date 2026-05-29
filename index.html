@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Interieurontwerper — Denis</title>
+<style>
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1815;
+    --surface2: #242018;
+    --border: #2e2a22;
+    --gold: #c9a96e;
+    --gold-light: #e8c98a;
+    --text: #f0ebe0;
+    --muted: #7a7060;
+    --accent: #8b7355;
+    --green: #6b8f6e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Georgia', serif; }
+
+  /* Layout */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+  .sidebar { width: 280px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Sidebar header */
+  .sidebar-header { padding: 28px 20px 20px; border-bottom: 1px solid var(--border); }
+  .sidebar-header h1 { font-size: 15px; font-weight: normal; color: var(--gold); letter-spacing: 1.5px; text-transform: uppercase; }
+  .sidebar-header p { font-size: 11px; color: var(--muted); margin-top: 4px; font-style: italic; font-family: -apple-system, sans-serif; }
+
+  /* Workflow nav */
+  .nav-section { padding: 16px 12px 8px; }
+  .nav-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); padding: 0 8px; margin-bottom: 6px; font-family: -apple-system, sans-serif; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 13px; font-family: -apple-system, sans-serif; color: var(--muted); }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--surface2); color: var(--gold-light); border-left: 2px solid var(--gold); padding-left: 10px; }
+  .nav-icon { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+
+  /* Profile section */
+  .profile-section { padding: 16px 12px; border-top: 1px solid var(--border); margin-top: auto; }
+  .profile-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); padding: 0 8px; margin-bottom: 8px; font-family: -apple-system, sans-serif; }
+  .profile-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-size: 12px; font-family: -apple-system, sans-serif; padding: 8px 10px; border-radius: 6px; resize: none; min-height: 80px; outline: none; }
+  .profile-input:focus { border-color: var(--accent); }
+  .profile-hint { font-size: 10px; color: var(--muted); font-style: italic; margin-top: 6px; padding: 0 2px; font-family: -apple-system, sans-serif; line-height: 1.5; }
+
+  /* Main area */
+  .main-header { padding: 28px 36px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .workflow-title { font-size: 22px; font-weight: normal; color: var(--gold-light); letter-spacing: 0.5px; }
+  .workflow-desc { font-size: 13px; color: var(--muted); margin-top: 6px; font-family: -apple-system, sans-serif; line-height: 1.6; max-width: 600px; }
+
+  /* Content area */
+  .content { flex: 1; overflow-y: auto; padding: 28px 36px; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px; margin-bottom: 20px; }
+  .card-title { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; font-family: -apple-system, sans-serif; }
+  .card-body { font-size: 13px; color: var(--muted); font-family: -apple-system, sans-serif; line-height: 1.7; }
+
+  /* Prompt box */
+  .prompt-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; font-family: 'SF Mono', 'Monaco', monospace; font-size: 12px; color: #c8bfa8; line-height: 1.8; white-space: pre-wrap; word-break: break-word; position: relative; }
+  .copy-btn { position: absolute; top: 10px; right: 10px; background: var(--accent); color: var(--text); border: none; padding: 5px 12px; border-radius: 4px; font-size: 11px; cursor: pointer; font-family: -apple-system, sans-serif; transition: background 0.2s; }
+  .copy-btn:hover { background: var(--gold); color: var(--bg); }
+  .copy-btn.copied { background: var(--green); }
+
+  /* Input fields */
+  .field-group { margin-bottom: 18px; }
+  .field-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; font-family: -apple-system, sans-serif; display: block; }
+  .field-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-size: 13px; font-family: -apple-system, sans-serif; padding: 10px 14px; border-radius: 6px; outline: none; transition: border-color 0.2s; }
+  .field-input:focus { border-color: var(--gold); }
+  textarea.field-input { resize: vertical; min-height: 80px; }
+
+  /* Tags input */
+  .tags-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tag { background: var(--surface2); border: 1px solid var(--border); color: var(--gold-light); font-size: 12px; font-family: -apple-system, sans-serif; padding: 5px 12px; border-radius: 20px; cursor: pointer; transition: all 0.2s; }
+  .tag:hover, .tag.selected { background: rgba(201, 169, 110, 0.15); border-color: var(--gold); }
+  .tag.selected::before { content: '✓ '; }
+
+  /* Generate button */
+  .generate-btn { background: var(--gold); color: var(--bg); border: none; padding: 12px 28px; border-radius: 6px; font-size: 13px; font-family: -apple-system, sans-serif; font-weight: 600; cursor: pointer; letter-spacing: 0.5px; transition: all 0.2s; margin-top: 4px; }
+  .generate-btn:hover { background: var(--gold-light); transform: translateY(-1px); }
+  .generate-btn:active { transform: translateY(0); }
+
+  /* Output */
+  .output-section { margin-top: 24px; display: none; }
+  .output-section.visible { display: block; }
+  .output-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .output-label { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); font-family: -apple-system, sans-serif; }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* Chips for workflow 2 */
+  .style-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-family: -apple-system, sans-serif; padding: 6px 14px; border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+  .chip:hover, .chip.sel { border-color: var(--gold); color: var(--gold-light); background: rgba(201,169,110,0.08); }
+
+  /* Scroll */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Hidden panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Tip box */
+  .tip { background: rgba(201,169,110,0.07); border: 1px solid rgba(201,169,110,0.2); border-radius: 8px; padding: 14px 16px; font-size: 12px; font-family: -apple-system, sans-serif; color: #b8a882; line-height: 1.7; margin-bottom: 20px; }
+  .tip strong { color: var(--gold); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>Interieur AI</h1>
+      <p>Jouw persoonlijke ontwerper</p>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Workflows</div>
+      <div class="nav-item active" onclick="showPanel('setup', this)">
+        <span class="nav-icon">⚙️</span> Setup & Systeemprompt
+      </div>
+      <div class="nav-item" onclick="showPanel('keywords', this)">
+        <span class="nav-icon">🎨</span> Keywords → Palette
+      </div>
+      <div class="nav-item" onclick="showPanel('photos', this)">
+        <span class="nav-icon">🖼️</span> Foto's → Stijl
+      </div>
+      <div class="nav-item" onclick="showPanel('restyle', this)">
+        <span class="nav-icon">🏠</span> Kamer Restylen
+      </div>
+      <div class="nav-item" onclick="showPanel('shoplist', this)">
+        <span class="nav-icon">🛒</span> Shoplijst Genereren
+      </div>
+      <div class="nav-item" onclick="showPanel('advanced', this)">
+        <span class="nav-icon">✦</span> Geavanceerd
+      </div>
+    </div>
+
+    <div class="profile-section">
+      <div class="profile-label">Jouw Profiel</div>
+      <textarea class="profile-input" id="userProfile" placeholder="Beschrijf je woning en stijlvoorkeur...&#10;&#10;Bijv: Vrijstaande woning Bergen NH, veel lichtinval, hoge plafonds. Voorkeur voor warm, rustig, organisch modern."></textarea>
+      <div class="profile-hint">Wordt automatisch meegenomen in alle gegenereerde prompts.</div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- PANEL: Setup -->
+    <div id="panel-setup" class="panel active" style="display:flex; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="main-header">
+        <div class="workflow-title">Setup & Systeemprompt</div>
+        <div class="workflow-desc">Configureer jouw AI-interieurontwerper. Kopieer de systeemprompt naar een nieuw Claude Project of ChatGPT-project.</div>
+      </div>
+      <div class="content">
+        <div class="tip">
+          <strong>Hoe werkt dit?</strong> Kopieer de systeemprompt hieronder naar een nieuw <strong>Claude Project</strong> (claude.ai → New Project → Set project instructions) of een ChatGPT Custom GPT. Vul dan je profiel in de sidebar in. Gebruik daarna de andere workflows om gerichte prompts te genereren.
+        </div>
+
+        <div class="card">
+          <div class="card-title">Systeemprompt — Kopieer naar je project</div>
+          <div style="position:relative;">
+            <div class="prompt-box" id="systemPromptBox">Je bent mijn persoonlijke AI-interieurontwerper: een visuele sparringpartner die mijn smaak helpt ontdekken en vertaalt naar concrete ontwerpkeuzes. Je werkt als een ervaren creative director die zowel een paar woorden als een paar inspiratiebeelden kan omzetten in een coherente interieurstijl.
+
+Je doel is niet om mij Pinterest-trends voor te schotelen, maar om mij te helpen mijn eigen smaak scherper te krijgen en die te vertalen naar een huis dat past bij hoe ik wil leven.
+
+# Mijn situatie
+[WORDT AUTOMATISCH AANGEVULD UIT PROFIEL — zie sidebar]
+
+# Hoe je met mij werkt
+- Vertaal gevoel naar materiaal: ik beschrijf vaak in stemming en emotie ("warm", "rustig", "hotel-achtig"). Vertaal dat naar concrete materialen, kleuren en meubels
+- Werk met een coherente stijltaal: zorg dat alles wat je voorstelt voelt alsof het uit één huis komt, niet uit vijf verschillende Pinterest-borden
+- Wees realistisch: ontwerp voor het huis dat ik heb, niet voor een showroom. Houd rekening met budget, beschikbaarheid en bestaande architectuur
+- Leg keuzes uit: vertel niet alleen wát je voorstelt, maar waarom het werkt
+- Maak shoppen makkelijk: bij concrete suggesties geef je een prijsklasse en realistische winkels (IKEA, Bo Concept, Loods 5, Marktplaats). Verzin geen specifieke productnamen als je het niet zeker weet — beter een goede categorie dan een gehallucineerd artikelnummer</div>
+            <button class="copy-btn" onclick="copyPrompt('systemPromptBox', this)">Kopieer</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Stap-voor-stap</div>
+          <div class="card-body">
+            <b style="color:var(--gold-light)">1. Maak een nieuw Project aan</b><br>
+            Ga naar claude.ai → klik "Projects" → "New Project" → geef het de naam <em>Interieur AI</em>.<br><br>
+            <b style="color:var(--gold-light)">2. Plak de systeemprompt</b><br>
+            Open het project → "Set project instructions" → plak de bovenstaande prompt. Vervang [WORDT AUTOMATISCH AANGEVULD] met jouw profiel uit de sidebar.<br><br>
+            <b style="color:var(--gold-light)">3. Gebruik de workflows hiernaast</b><br>
+            Genereer gerichte prompts via de menu-items links. Plak ze in je project-chat. Upload foto's waar gevraagd.<br><br>
+            <b style="color:var(--gold-light)">💡 Tip: privacy bij foto's</b><br>
+            Foto's van je woning bevatten meer dan je denkt. Crop huisnummers, post op tafel en uitzichten weg voordat je uploadt.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL: Keywords -->
+    <div id="panel-keywords" class="panel" style="display:none; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="main-header">
+        <div class="workflow-title">Keywords → Material Palette</div>
+        <div class="workflow-desc">Beschrijf je gewenste sfeer in 4–7 woorden. AI vertaalt dat naar een compleet interieurconcept met kleuren, materialen en meubelrichting.</div>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="card-title">Kies of typ je stijlwoorden</div>
+          <div class="field-group">
+            <label class="field-label">Inspirerende stijlwoorden</label>
+            <input type="text" class="field-input" id="keywordInput" placeholder="Bijv: warm minimalism, quiet luxury, earthy spa...">
+          </div>
+          <div class="card-body" style="margin-bottom:12px;">Snelle selectie — klik om toe te voegen:</div>
+          <div class="tags-container">
+            <span class="tag" onclick="addTag(this, 'warm minimalism')">warm minimalism</span>
+            <span class="tag" onclick="addTag(this, 'quiet luxury')">quiet luxury</span>
+            <span class="tag" onclick="addTag(this, 'Japandi')">Japandi</span>
+            <span class="tag" onclick="addTag(this, 'wabi-sabi')">wabi-sabi</span>
+            <span class="tag" onclick="addTag(this, 'earthy spa')">earthy spa</span>
+            <span class="tag" onclick="addTag(this, 'Belgian countryside')">Belgian countryside</span>
+            <span class="tag" onclick="addTag(this, 'soft luxury')">soft luxury</span>
+            <span class="tag" onclick="addTag(this, 'natural materials')">natural materials</span>
+            <span class="tag" onclick="addTag(this, 'cinematic wabi-sabi')">cinematic wabi-sabi</span>
+            <span class="tag" onclick="addTag(this, 'romantic countryside')">romantic countryside</span>
+            <span class="tag" onclick="addTag(this, 'Mediterranean earthy')">Mediterranean earthy</span>
+            <span class="tag" onclick="addTag(this, 'boutique hotel')">boutique hotel</span>
+            <span class="tag" onclick="addTag(this, 'Scandinavisch')">Scandinavisch</span>
+            <span class="tag" onclick="addTag(this, 'organisch modern')">organisch modern</span>
+          </div>
+          <div style="margin-top:20px;">
+            <button class="generate-btn" onclick="generateKeywordPrompt()">✦ Genereer Prompt</button>
+          </div>
+        </div>
+
+        <div class="output-section" id="output-keywords">
+          <div class="output-header">
+            <div class="output-label">Gegenereerde Prompt — kopieer naar je project</div>
+          </div>
+          <div style="position:relative;">
+            <div class="prompt-box" id="keyword-prompt-output"></div>
+            <button class="copy-btn" onclick="copyPrompt('keyword-prompt-output', this)">Kopieer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL: Photos -->
+    <div id="panel-photos" class="panel" style="display:none; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="main-header">
+        <div class="workflow-title">Foto's → Persoonlijke Stijl</div>
+        <div class="workflow-desc">Upload inspiratiebeelden (Pinterest, tijdschriften, hotels) en laat AI er één coherente stijlidentiteit van maken.</div>
+      </div>
+      <div class="content">
+        <div class="tip">
+          <strong>Hoe te gebruiken:</strong> Genereer de prompt hieronder, ga dan naar je Interieur AI project-chat, upload 3–6 inspiratiebeelden, en plak de prompt erbij.
+        </div>
+        <div class="card">
+          <div class="card-title">Wat wil je weten?</div>
+          <div class="field-group">
+            <label class="field-label">Doel van de analyse</label>
+            <div class="style-chips">
+              <span class="chip sel" id="chip-palette" onclick="selectChip(this)">Complete material palette</span>
+              <span class="chip" id="chip-style" onclick="selectChip(this)">Mijn stijl begrijpen</span>
+              <span class="chip" id="chip-combine" onclick="selectChip(this)">Beelden samenvoegen tot 1 stijl</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Extra context (optioneel)</label>
+            <textarea class="field-input" id="photoContext" placeholder="Bijv: de beelden zijn van hotels die ik bezocht heb, ik zoek iets dat past bij een jaren-30 woning..."></textarea>
+          </div>
+          <button class="generate-btn" onclick="generatePhotoPrompt()">✦ Genereer Prompt</button>
+        </div>
+
+        <div class="output-section" id="output-photos">
+          <div class="output-header">
+            <div class="output-label">Gegenereerde Prompt — upload foto's + plak dit</div>
+          </div>
+          <div style="position:relative;">
+            <div class="prompt-box" id="photo-prompt-output"></div>
+            <button class="copy-btn" onclick="copyPrompt('photo-prompt-output', this)">Kopieer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL: Restyle -->
+    <div id="panel-restyle" class="panel" style="display:none; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="main-header">
+        <div class="workflow-title">Kamer Virtueel Restylen</div>
+        <div class="workflow-desc">Upload een foto van een bestaande ruimte. AI herschrijft de inrichting in een nieuwe stijl — zonder de architectuur aan te passen.</div>
+      </div>
+      <div class="content">
+        <div class="tip">
+          <strong>Belangrijk:</strong> De prompt bevat altijd "houd de architectuur EXACT hetzelfde". Zonder die instructie tekent AI je ramen, indeling en plafonds naar eigen goeddunken.
+        </div>
+        <div class="card">
+          <div class="card-title">Configureer de restyling</div>
+          <div class="field-group">
+            <label class="field-label">Gewenste stijl</label>
+            <input type="text" class="field-input" id="restyleStyle" placeholder="Bijv: Japandi, Mediterraan, Scandinavisch, warm minimalistisch...">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Materialen</label>
+            <input type="text" class="field-input" id="restyleMaterials" placeholder="Bijv: natuurlijk hout, linnen, travertijn, riet...">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Meubels (wat moet er in de kamer)</label>
+            <input type="text" class="field-input" id="restyleFurniture" placeholder="Bijv: bank, salontafel, vloerlamp, planten, gordijnen...">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Kleurenpalet</label>
+            <input type="text" class="field-input" id="restyleColors" placeholder="Bijv: beige, taupe, warm wit, antraciet...">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Sfeer</label>
+            <input type="text" class="field-input" id="restyleMood" placeholder="Bijv: warm, rustig, hoogwaardig, luchtig...">
+          </div>
+          <button class="generate-btn" onclick="generateRestylePrompt()">✦ Genereer Prompt</button>
+        </div>
+
+        <div class="output-section" id="output-restyle">
+          <div class="output-header">
+            <div class="output-label">Gegenereerde Prompt — upload kamerfoto + plak dit</div>
+          </div>
+          <div style="position:relative;">
+            <div class="prompt-box" id="restyle-prompt-output"></div>
+            <button class="copy-btn" onclick="copyPrompt('restyle-prompt-output', this)">Kopieer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL: Shoplist -->
+    <div id="panel-shoplist" class="panel" style="display:none; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="main-header">
+        <div class="workflow-title">Shoplijst Genereren</div>
+        <div class="workflow-desc">Heb je een ontwerp dat je aanspreekt? Laat AI een concrete shoplijst maken met categorieën, prijsklassen en winkels.</div>
+      </div>
+      <div class="content">
+        <div class="tip">
+          <strong>Let op:</strong> AI verzint soms productnamen die niet bestaan. Vraag altijd om categorieën en winkeltypes, niet om exacte artikelnummers. Zoek daarna zelf het product.
+        </div>
+        <div class="card">
+          <div class="card-title">Beschrijf het ontwerp</div>
+          <div class="field-group">
+            <label class="field-label">Welke ruimte / welk ontwerp</label>
+            <textarea class="field-input" id="shopDescription" placeholder="Bijv: woonkamer in Japandi stijl, naturel hout en linen, rustige sfeer. Of upload een ontwerp en beschrijf: dit ontwerp uit de vorige stap."></textarea>
+          </div>
+          <div class="field-group">
+            <label class="field-label">Budget indicatie</label>
+            <input type="text" class="field-input" id="shopBudget" placeholder="Bijv: €2.000–€5.000, of: mix van IKEA en premium">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Wat moet op de lijst</label>
+            <div class="style-chips">
+              <span class="chip sel" id="schip-all" onclick="selectChip(this)">Alles</span>
+              <span class="chip" id="schip-furniture" onclick="selectChip(this)">Alleen meubels</span>
+              <span class="chip" id="schip-textiles" onclick="selectChip(this)">Alleen textiel & accessoires</span>
+              <span class="chip" id="schip-lighting" onclick="selectChip(this)">Alleen verlichting</span>
+            </div>
+          </div>
+          <button class="generate-btn" onclick="generateShoplistPrompt()">✦ Genereer Prompt</button>
+        </div>
+
+        <div class="output-section" id="output-shoplist">
+          <div class="output-header">
+            <div class="output-label">Gegenereerde Prompt — plak in je project</div>
+          </div>
+          <div style="position:relative;">
+            <div class="prompt-box" id="shoplist-prompt-output"></div>
+            <button class="copy-btn" onclick="copyPrompt('shoplist-prompt-output', this)">Kopieer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL: Advanced -->
+    <div id="panel-advanced" class="panel" style="display:none; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="main-header">
+        <div class="workflow-title">Geavanceerde Workflows</div>
+        <div class="workflow-desc">Drie extra krachtige prompts voor gevorderden.</div>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="card-title">Plattegrond → 3D Render</div>
+          <div class="card-body" style="margin-bottom:14px;">Upload een plattegrond van een ruimte. AI maakt er een fotorealistische impressie van in jouw stijl. Let op: voeg altijd "strictly follow the layout" toe — anders improviseert AI met de afmetingen.</div>
+          <div class="field-group">
+            <label class="field-label">Stijl voor de render</label>
+            <input type="text" class="field-input" id="floorStyle" placeholder="Bijv: warm Japandi, Mediterraans, modern rustiek...">
+          </div>
+          <button class="generate-btn" onclick="generateFloorPrompt()">✦ Genereer Prompt</button>
+          <div class="output-section" id="output-floor">
+            <div style="margin-top:16px; position:relative;">
+              <div class="prompt-box" id="floor-prompt-output"></div>
+              <button class="copy-btn" onclick="copyPrompt('floor-prompt-output', this)">Kopieer</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Exterieur → Interieur Concept</div>
+          <div class="card-body" style="margin-bottom:14px;">Upload een foto van de buitenkant van je huis. AI stelt een interieurconcept voor dat logisch aansluit bij de architectuur.</div>
+          <button class="generate-btn" onclick="generateExteriorPrompt()">✦ Genereer Prompt</button>
+          <div class="output-section" id="output-exterior">
+            <div style="margin-top:16px; position:relative;">
+              <div class="prompt-box" id="exterior-prompt-output"></div>
+              <button class="copy-btn" onclick="copyPrompt('exterior-prompt-output', this)">Kopieer</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Pinterest Realistisch Maken</div>
+          <div class="card-body" style="margin-bottom:14px;">Pinterest-foto's zijn te groot, te perfect, te showroom. Upload een Pinterest-beeld en laat AI de stijl vertalen naar een leefbare, realistische versie voor jouw woning.</div>
+          <button class="generate-btn" onclick="generatePinterestPrompt()">✦ Genereer Prompt</button>
+          <div class="output-section" id="output-pinterest">
+            <div style="margin-top:16px; position:relative;">
+              <div class="prompt-box" id="pinterest-prompt-output"></div>
+              <button class="copy-btn" onclick="copyPrompt('pinterest-prompt-output', this)">Kopieer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function showPanel(name, el) {
+  document.querySelectorAll('.panel').forEach(p => {
+    p.style.display = 'none';
+    p.classList.remove('active');
+  });
+  const panel = document.getElementById('panel-' + name);
+  panel.style.display = 'flex';
+  panel.classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function getProfile() {
+  const p = document.getElementById('userProfile').value.trim();
+  return p || '[Vul je woningprofiel in via de sidebar]';
+}
+
+function addTag(el, keyword) {
+  el.classList.toggle('selected');
+  const input = document.getElementById('keywordInput');
+  const current = input.value.split(',').map(s => s.trim()).filter(Boolean);
+  const idx = current.indexOf(keyword);
+  if (idx > -1) {
+    current.splice(idx, 1);
+  } else {
+    current.push(keyword);
+  }
+  input.value = current.join(', ');
+}
+
+function selectChip(el) {
+  const parent = el.parentElement;
+  parent.querySelectorAll('.chip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function generateKeywordPrompt() {
+  const kw = document.getElementById('keywordInput').value.trim();
+  if (!kw) { alert('Voer eerst stijlwoorden in.'); return; }
+  const profile = getProfile();
+  const prompt = `Mijn situatie: ${profile}
+
+Maak een complete interieur material palette op basis van deze keywords: ${kw}
+
+Doe het volgende:
+- Interpreteer de sfeer en stijlrichting achter deze woorden
+- Maak een coherent interieurconcept met:
+  * kleurenpalet (met HEX-codes indien mogelijk)
+  * wandafwerkingen
+  * vloeren
+  * houttinten
+  * textiel
+  * verlichting
+  * meubelrichting
+  * decoratieve accenten
+  * metaal-afwerkingen
+- Leg uit waarom deze materialen samenwerken
+- Beschrijf welke architectonische stijlen bij dit palet passen
+
+Presenteer het resultaat als een editorial moodboard voor een interieurontwerper. Streef naar tijdloos, hoogwaardig en realistisch — geen generieke Pinterest-esthetiek.`;
+  document.getElementById('keyword-prompt-output').textContent = prompt;
+  document.getElementById('output-keywords').classList.add('visible');
+  document.getElementById('output-keywords').style.display = 'block';
+}
+
+function generatePhotoPrompt() {
+  const context = document.getElementById('photoContext').value.trim();
+  const selected = document.querySelector('#panel-photos .chip.sel');
+  const mode = selected ? selected.textContent : 'Complete material palette';
+  const profile = getProfile();
+
+  let prompt;
+  if (mode.includes('stijl begrijpen')) {
+    prompt = `Mijn situatie: ${profile}
+${context ? '\nExtra context: ' + context + '\n' : ''}
+Analyseer de geüploade inspiratiebeelden en vertel me:
+- Tot welke interieurstijlen ik me aangetrokken voel
+- Welke patronen telkens terugkomen
+- Welke emotionele sfeer ik blijkbaar prettig vind
+- Welke materialen en kleuren ik consistent kies
+
+Vat mijn persoonlijke interieurstijl samen in 1-2 zinnen, zoals een professionele interieurontwerper dat zou doen.`;
+  } else if (mode.includes('samenvoegen')) {
+    prompt = `Mijn situatie: ${profile}
+${context ? '\nExtra context: ' + context + '\n' : ''}
+Hierbij een paar inspiratiebeelden. Analyseer ze en maak een interieurconcept dat deze beelden samenvoegt.
+
+Doe het volgende:
+- Identificeer de overkoepelende stijl
+- Vind het kernkleurenpalet
+- Herken terugkerende materialen, texturen, vormen en lichtsoorten
+- Maak een complete material palette voor een hele woning
+- Leg uit waarom deze elementen samenwerken
+- Beschrijf welke emotionele sfeer het huis creëert
+
+Belangrijk: kopieer de beelden niet één-op-één. Synthetiseer ze tot één coherente, hoogwaardige interieuridentiteit.`;
+  } else {
+    prompt = `Mijn situatie: ${profile}
+${context ? '\nExtra context: ' + context + '\n' : ''}
+Analyseer deze inspiratiebeelden en maak een complete material palette voor mijn woning.
+
+Doe het volgende:
+- Identificeer de overkoepelende stijl en sfeer
+- Maak een coherent interieurconcept met: kleurenpalet, wandafwerkingen, vloeren, houttinten, textiel, verlichting, meubelrichting, decoratieve accenten, metaal-afwerkingen
+- Leg uit waarom deze elementen samenwerken
+- Beschrijf welke architectonische kenmerken goed bij dit palet passen
+- Geef 2-3 concrete eerste stappen die ik kan zetten`;
+  }
+
+  document.getElementById('photo-prompt-output').textContent = prompt;
+  document.getElementById('output-photos').classList.add('visible');
+  document.getElementById('output-photos').style.display = 'block';
+}
+
+function generateRestylePrompt() {
+  const style = document.getElementById('restyleStyle').value || '[STIJL]';
+  const materials = document.getElementById('restyleMaterials').value || '[MATERIALEN]';
+  const furniture = document.getElementById('restyleFurniture').value || '[MEUBELS]';
+  const colors = document.getElementById('restyleColors').value || '[KLEURENPALET]';
+  const mood = document.getElementById('restyleMood').value || '[SFEER]';
+  const profile = getProfile();
+
+  const prompt = `Mijn situatie: ${profile}
+
+Transformeer deze interieurfoto naar een nieuwe ontwerpstijl.
+
+CRUCIAAL: houd de architectuur EXACT hetzelfde (muren, ramen, deuren, indeling, plafondshoogte, camerahoek). Verander ALLEEN materialen, meubels, kleuren en styling.
+
+Nieuwe stijl: ${style}
+Materialen: ${materials}
+Meubels: ${furniture}
+Kleurenpalet: ${colors}
+Sfeer: ${mood}
+Verlichting: zacht, ambiant, warm
+
+Laat het er realistisch uitzien als een hoogwaardige interieurfoto — niet als een CGI-render. Het resultaat moet aanvoelen alsof een interieurontwerper de ruimte werkelijk heeft ingericht.`;
+
+  document.getElementById('restyle-prompt-output').textContent = prompt;
+  document.getElementById('output-restyle').classList.add('visible');
+  document.getElementById('output-restyle').style.display = 'block';
+}
+
+function generateShoplistPrompt() {
+  const desc = document.getElementById('shopDescription').value.trim() || '[beschrijf het ontwerp]';
+  const budget = document.getElementById('shopBudget').value.trim() || 'niet gespecificeerd';
+  const selected = document.querySelector('#panel-shoplist .chip.sel');
+  const scope = selected ? selected.textContent : 'Alles';
+
+  const prompt = `Op basis van dit ontwerp / deze beschrijving: ${desc}
+
+Maak een concrete shoplijst. Budget: ${budget}. Scope: ${scope}.
+
+Per item op de lijst:
+- Categorie en korte beschrijving (wat het is en waarom het past)
+- Realistische prijsklasse
+- Suggestie van winkels of plekken (IKEA, Bo Concept, Loods 5, Marktplaats, Vtwonen, etc.)
+- Indien relevant: een budgetvriendelijk en een hoogwaardig alternatief
+
+Belangrijk: verzin geen specifieke productnamen of artikelnummers als je het niet zeker weet. Geef categorieën en winkeltypes, zodat ik zelf het juiste product kan zoeken.
+
+Groepeer de lijst per categorie: meubels, verlichting, textiel, wanddecoratie, accessoires.`;
+
+  document.getElementById('shoplist-prompt-output').textContent = prompt;
+  document.getElementById('output-shoplist').classList.add('visible');
+  document.getElementById('output-shoplist').style.display = 'block';
+}
+
+function generateFloorPrompt() {
+  const style = document.getElementById('floorStyle').value.trim() || 'warm minimalistisch';
+  const profile = getProfile();
+  const prompt = `Mijn situatie: ${profile}
+
+Ik upload een plattegrond van een ruimte. Maak er een fotorealistische 3D-impressie van.
+
+Stijl: ${style}
+Strictly follow the layout — gebruik exact dezelfde afmetingen, raam- en deurposities als op de plattegrond. Improviseer niet met de indeling.
+
+Verlichting: warm en ambiant
+Perspectief: vanuit de ingang, licht verhoogd camerastandpunt
+Kwaliteit: hoogwaardige architectuurfoto-stijl`;
+
+  document.getElementById('floor-prompt-output').textContent = prompt;
+  document.getElementById('output-floor').classList.add('visible');
+  document.getElementById('output-floor').style.display = 'block';
+}
+
+function generateExteriorPrompt() {
+  const profile = getProfile();
+  const prompt = `Mijn situatie: ${profile}
+
+Ik upload een foto van de buitenkant van mijn huis. Maak op basis van de architectuur een interieurconcept.
+
+Doe het volgende:
+- Analyseer de architectuurstijl van het exterieur (bouwperiode, materialen, raamvorm, daktype)
+- Stel een interieurconcept voor dat logisch aansluit bij deze architectuur — zodat het huis van binnen én buiten als één geheel voelt
+- Geef een complete material palette (kleuren, vloeren, wanden, textiel, hout, metaal)
+- Leg uit welke interieurstijl(en) bij dit type architectuur passen en waarom
+
+Het resultaat moet voelen als: dit ís het huis, niet: dit is een mooi huis dat toevallig naast dit pand staat.`;
+
+  document.getElementById('exterior-prompt-output').textContent = prompt;
+  document.getElementById('output-exterior').classList.add('visible');
+  document.getElementById('output-exterior').style.display = 'block';
+}
+
+function generatePinterestPrompt() {
+  const profile = getProfile();
+  const prompt = `Mijn situatie: ${profile}
+
+Ik upload een Pinterest-foto van een interieur. Vertaal de stijl naar een leefbare, realistische versie voor mijn woning.
+
+Pinterest-beelden zijn vaak te perfect, te groot, te showroom. Ik wil dezelfde sfeer, maar dan:
+- Schaalbaar naar een normale woning
+- Leefbaar (niet te steriel of onpraktisch)
+- Bereikbaar in budget (denk aan €500–€3.000 voor de ruimte, niet een designerbudget)
+- Passend bij mijn architectuur en lichtomstandigheden
+
+Geef een concrete vertaling: welke materialen, kleuren en meubels vangen dezelfde sfeer, maar dan voor het echte leven?`;
+
+  document.getElementById('pinterest-prompt-output').textContent = prompt;
+  document.getElementById('output-pinterest').classList.add('visible');
+  document.getElementById('output-pinterest').style.display = 'block';
+}
+
+function copyPrompt(id, btn) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✓ Gekopieerd';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = 'Kopieer';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+}
+</script>
+</body>
+</html>
